@@ -22,6 +22,7 @@ h1{font-size:21px;margin:0}
 main{padding:14px;max-width:560px;margin:0 auto}
 h2{font-size:18px;margin:16px 2px 8px;color:var(--main)}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card.trip{border-left:8px solid var(--main)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .big{font-size:18px;font-weight:700}
 .sub{font-size:14px;color:var(--sub);margin-top:3px}
@@ -33,8 +34,11 @@ h2{font-size:18px;margin:16px 2px 8px;color:var(--main)}
 .empty{text-align:center;color:var(--sub);padding:22px 8px}
 .total{font-size:30px;font-weight:800;color:var(--main)}
 .chip{display:inline-block;background:#e3f2ef;color:#0b4f49;border-radius:999px;padding:3px 10px;font-size:14px;margin:4px 6px 0 0}
+.chip.warn{background:#fde8e6;color:#a32117}
 .done .big{text-decoration:line-through;color:var(--sub)}
 .chk{width:28px;height:28px;accent-color:var(--main);flex:none}
+.curbar{background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;gap:8px;align-items:center}
+.curbar select{flex:1;font-size:18px;font-weight:700;padding:8px;border:1px solid #c5d3d1;border-radius:10px;background:#fff;color:var(--text);min-width:0}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{flex:1;background:none;border:0;padding:10px 0 8px;font-size:13px;color:var(--sub)}
 nav button span{display:block;font-size:22px}
@@ -50,7 +54,7 @@ nav button.on{color:var(--main);font-weight:800}
 <body>
 <!-- 自動換新版：獨立的第一段 script，其他程式出錯也要能跑 -->
 <script>
-const APP_VERSION = "2";
+const APP_VERSION = "3";
 (function(){
   var proto = location.protocol;
   if(proto!=="http:" && proto!=="https:") return;
@@ -93,7 +97,8 @@ const APP_VERSION = "2";
 <main id="page"></main>
 
 <nav id="nav">
-  <button data-t="trip"><span>🗺️</span>行程</button>
+  <button data-t="home"><span>🌍</span>旅程</button>
+  <button data-t="plan"><span>🗺️</span>行程</button>
   <button data-t="todo"><span>✅</span>清單</button>
   <button data-t="expense"><span>💰</span>花費</button>
   <button data-t="note"><span>📝</span>備忘</button>
@@ -104,7 +109,9 @@ const APP_VERSION = "2";
 <script>
 /* ===== 設定區 ===== */
 var BOARD = "trip-q5x8";
-var KINDS = ["trip","todo","expense","note"];
+/* kind：trip＝一趟旅程（國家）；plan＝每日行程；todo＝清單；expense＝花費；note＝備忘。
+   plan／todo／expense／note 的 data.tripId 指向所屬旅程的 id */
+var KINDS = ["trip","plan","todo","expense","note"];
 /* ================== */
 (function(){
   var $ = function(id){return document.getElementById(id)};
@@ -112,10 +119,12 @@ var KINDS = ["trip","todo","expense","note"];
   var ymd = function(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
   var esc = function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
   var isLocalUrl = !/^https?:$/.test(location.protocol);
+  var params = new URLSearchParams(location.search);
   var mode = "local", config = null;
-  var store = {trip:[],todo:[],expense:[],note:[]};
-  var tab = "trip", errMsg = "";
+  var store = {trip:[],plan:[],todo:[],expense:[],note:[]};
+  var tab = "home", cur = "", errMsg = "";
   var LS_KEY = "trip:" + BOARD, memLocal = null;
+  var NONE = "__none";
 
   /* ---------- 本機儲存 ---------- */
   function lsRead(){
@@ -127,6 +136,8 @@ var KINDS = ["trip","todo","expense","note"];
   }
   function getName(){ try{return localStorage.getItem("trip-name")||""}catch(e){return ""} }
   function setName(n){ try{localStorage.setItem("trip-name",n)}catch(e){} }
+  function saveCur(){ try{localStorage.setItem("trip-cur:"+BOARD,cur)}catch(e){} }
+  function loadCur(){ try{return localStorage.getItem("trip-cur:"+BOARD)||""}catch(e){return ""} }
 
   /* ---------- 雲端 ---------- */
   function headers(extra){
@@ -158,11 +169,14 @@ var KINDS = ["trip","todo","expense","note"];
     if(mode==="cloud"){
       var r = await fetch(rest("records"),{method:"POST",headers:headers({"Prefer":"return=representation"}),body:JSON.stringify({board:BOARD,kind:kind,data:data,status:status,reporter:rep})});
       if(!r.ok) throw new Error(r.status);
-    }else{
-      var all = lsRead(), now = new Date().toISOString();
-      all.push({id:"L"+Date.now()+Math.random().toString(36).slice(2,6),board:BOARD,kind:kind,data:data,status:status,reporter:rep,created_at:now,updated_at:now});
-      lsWrite(all);
+      var j = await r.json();
+      return j && j[0] ? j[0].id : null;
     }
+    var all = lsRead(), now = new Date().toISOString();
+    var id = "L"+Date.now()+Math.random().toString(36).slice(2,6);
+    all.push({id:id,board:BOARD,kind:kind,data:data,status:status,reporter:rep,created_at:now,updated_at:now});
+    lsWrite(all);
+    return id;
   }
   async function updateRec(rec,data,status){
     var now = new Date().toISOString();
@@ -171,7 +185,7 @@ var KINDS = ["trip","todo","expense","note"];
       if(!r.ok) throw new Error(r.status);
     }else{
       var all = lsRead();
-      all.forEach(function(x){ if(x.id===rec.id){ x.data=data; x.status=status; x.updated_at=now; } });
+      all.forEach(function(x){ if(String(x.id)===String(rec.id)){ x.data=data; x.status=status; x.updated_at=now; } });
       lsWrite(all);
     }
   }
@@ -180,9 +194,29 @@ var KINDS = ["trip","todo","expense","note"];
     return null;
   }
 
+  /* ---------- 旅程相關 ---------- */
+  function tripById(id){ for(var i=0;i<store.trip.length;i++) if(String(store.trip[i].id)===String(id)) return store.trip[i]; return null; }
+  function tripName(t){ return t.data.place||t.data.name||"未命名旅程"; }
+  function tripStart(t){ return t.data.start||t.data.day||""; }
+  function tripDates(t){ var s=tripStart(t), e=t.data.end||""; return s?(s+(e?" ～ "+e:"")):""; }
+  function sortedTrips(){ return store.trip.slice().sort(function(a,b){ var x=tripStart(a),y=tripStart(b); return x<y?-1:x>y?1:0; }); }
+  function itemsOf(kind,tid){
+    return store[kind].filter(function(r){
+      var t = r.data.tripId;
+      return tid===NONE ? !t : String(t)===String(tid);
+    });
+  }
+  function orphanCount(){ var n=0; ["plan","todo","expense","note"].forEach(function(k){ n+=itemsOf(k,NONE).length; }); return n; }
+  function curOk(){ return cur===NONE || !!tripById(cur); }
+  function sumExpense(list){ var s=0; list.forEach(function(r){ s+=Number(r.data.amount)||0; }); return s; }
+
   /* ---------- 表單定義 ---------- */
   var FORMS = {
-    trip:{title:"行程",fields:[
+    trip:{title:"旅程",fields:[
+      {k:"place",label:"國家／旅程名稱（例如：土耳其）",type:"text",req:true},
+      {k:"start",label:"出發日",type:"date"},{k:"end",label:"回國日",type:"date",blank:true},
+      {k:"note",label:"備註",type:"text"}]},
+    plan:{title:"行程",fields:[
       {k:"day",label:"日期",type:"date"},{k:"time",label:"時間",type:"time"},
       {k:"place",label:"地點／活動",type:"text",req:true},{k:"note",label:"備註",type:"text"}]},
     todo:{title:"清單項目",fields:[
@@ -201,8 +235,14 @@ var KINDS = ["trip","todo","expense","note"];
   function openForm(kind,rec){
     var def = FORMS[kind], d = rec?rec.data:{};
     var h = '<div class="big">'+(rec?"編輯":"新增")+def.title+'</div>';
+    if(kind!=="trip"){
+      var sel = rec ? (d.tripId||"") : (cur===NONE?"":cur);
+      h += '<label>所屬旅程</label><select name="__trip"><option value="">（未歸屬）</option>'+sortedTrips().map(function(t){return '<option value="'+esc(t.id)+'"'+(String(t.id)===String(sel)?' selected':'')+'>'+esc(tripName(t))+'</option>'}).join("")+'</select>';
+    }
     def.fields.forEach(function(f){
-      var v = d[f.k]; if(v==null) v = (f.type==="date"?ymd(new Date()):"");
+      var v = d[f.k];
+      if(v==null) v = (f.type==="date" && !f.blank)?ymd(new Date()):"";
+      if(f.k==="start" && v==="" ) v = ymd(new Date());
       h += '<label>'+f.label+'</label>';
       if(f.type==="select"){
         h += '<select name="'+f.k+'">'+f.opts.map(function(o){return '<option'+(o===v?' selected':'')+'>'+o+'</option>'}).join("")+'</select>';
@@ -226,10 +266,15 @@ var KINDS = ["trip","todo","expense","note"];
         data[f.k] = f.type==="number" ? Number(v) : v;
       });
       if(!ok || (kind==="expense" && !(data.amount>=0))){ $("msg").textContent="請把必填欄位填好"; return; }
+      if(kind!=="trip"){ var tid = form.elements["__trip"].value; if(tid) data.tripId = tid; }
       var who = form.elements["__who"].value.trim(); if(who) setName(who);
       try{
         if(rec) await updateRec(rec,data,rec.status);
-        else await createRec(kind,data,kind==="todo"?"待處理":"有效");
+        else{
+          var newId = await createRec(kind,data,kind==="todo"?"待處理":"有效");
+          if(kind==="trip" && newId){ cur = String(newId); saveCur(); }
+          if(kind!=="trip" && data.tripId){ cur = String(data.tripId); saveCur(); }
+        }
         closeForm(); renderMode(); await loadAll();
       }catch(e){ $("msg").textContent="儲存失敗，請再試一次"; }
     };
@@ -239,45 +284,78 @@ var KINDS = ["trip","todo","expense","note"];
   /* ---------- 畫面 ---------- */
   function addBtn(kind,label){ return '<button class="btn full" data-add="'+kind+'">＋ '+label+'</button>'; }
   function itemTools(r){ return '<span style="white-space:nowrap"><button class="icon" data-edit="'+r.id+'" aria-label="編輯">✏️</button><button class="icon" data-del="'+r.id+'" aria-label="刪除">🗑️</button></span>'; }
-  function sampleBtn(kind){ return '<div class="empty">還沒有資料<br><br><button class="btn ghost" data-sample="'+kind+'">加入範例資料看看</button></div>'; }
+  function sampleBtn(kind,label){ return '<div class="empty">還沒有資料<br><br><button class="btn ghost" data-sample="'+kind+'">'+label+'</button></div>'; }
 
-  function renderTrip(){
-    var h = addBtn("trip","新增行程");
-    var list = store.trip.slice().sort(function(a,b){ var x=(a.data.day||"")+(a.data.time||""), y=(b.data.day||"")+(b.data.time||""); return x<y?-1:x>y?1:0; });
-    if(!list.length) return h+sampleBtn("trip");
-    var cur = null;
+  function tripCard(id,name,dates,note,tools){
+    var todos = itemsOf("todo",id), done = todos.filter(function(r){return r.status==="已完成"}).length;
+    var spend = sumExpense(itemsOf("expense",id));
+    var left = todos.length-done;
+    var h = '<div class="card trip" data-open="'+esc(id)+'"><div class="row"><div><div class="big">🌍 '+esc(name)+'</div>'+(dates?'<div class="sub">'+esc(dates)+'</div>':'')+(note?'<div class="sub">'+esc(note)+'</div>':'')+'</div>'+(tools||'')+'</div>';
+    h += '<div style="margin-top:8px"><span class="chip">清單 '+done+'/'+todos.length+' 完成</span>'+(left>0?'<span class="chip warn">還有 '+left+' 項沒完成</span>':'')+'<span class="chip">花費 NT$ '+spend.toLocaleString()+'</span></div>';
+    h += '<div class="sub" style="margin-top:6px">點一下開啟這趟旅程 ›</div></div>';
+    return h;
+  }
+  function renderHome(){
+    var h = addBtn("trip","新增旅程（國家）");
+    var list = sortedTrips();
+    if(!list.length && !orphanCount()) return h+sampleBtn("trip","加入範例旅程看看");
+    h += '<h2>我的旅程</h2>';
+    list.forEach(function(t){
+      var tools = '<span style="white-space:nowrap"><button class="icon" data-share="'+esc(t.id)+'" aria-label="分享">🔗</button><button class="icon" data-edit="'+esc(t.id)+'" aria-label="編輯">✏️</button><button class="icon" data-del="'+esc(t.id)+'" aria-label="刪除">🗑️</button></span>';
+      h += tripCard(t.id,tripName(t),tripDates(t),t.data.note,tools);
+    });
+    if(orphanCount()) h += tripCard(NONE,"📦 未歸屬的資料","這是舊版留下、還沒選旅程的資料；打開後可編輯並指定旅程","",'');
+    return h;
+  }
+  function curBar(){
+    var opts = sortedTrips().map(function(t){return '<option value="'+esc(t.id)+'"'+(String(t.id)===String(cur)?' selected':'')+'>'+esc(tripName(t))+'</option>'}).join("");
+    if(orphanCount()) opts += '<option value="'+NONE+'"'+(cur===NONE?' selected':'')+'>📦 未歸屬的資料</option>';
+    return '<div class="curbar"><span>🌍</span><select id="curSel">'+opts+'</select>'+(cur!==NONE?'<button class="icon" data-share="'+esc(cur)+'" aria-label="分享">🔗</button>':'')+'</div>';
+  }
+  function needTrip(){
+    return '<div class="empty">請先選一趟旅程，<br>清單、花費、行程都會記在那趟旅程裡。<br><br><button class="btn" data-home="1">去選旅程</button></div>';
+  }
+
+  function renderPlan(){
+    var h = addBtn("plan","新增行程");
+    var list = itemsOf("plan",cur).sort(function(a,b){ var x=(a.data.day||"")+(a.data.time||""), y=(b.data.day||"")+(b.data.time||""); return x<y?-1:x>y?1:0; });
+    if(!list.length) return h+sampleBtn("plan","加入範例行程看看");
+    var d0 = null;
     list.forEach(function(r){
       var d = r.data;
-      if(d.day!==cur){ cur=d.day; h += '<h2>📅 '+esc(cur||"未訂日期")+'</h2>'; }
+      if(d.day!==d0){ d0=d.day; h += '<h2>📅 '+esc(d0||"未訂日期")+'</h2>'; }
       h += '<div class="card"><div class="row"><div style="display:flex;gap:10px;align-items:flex-start"><div class="time">'+esc(d.time||"--:--")+'</div><div><div class="big">'+esc(d.place)+'</div>'+(d.note?'<div class="sub">'+esc(d.note)+'</div>':'')+'</div></div>'+itemTools(r)+'</div></div>';
     });
     return h;
   }
   function renderTodo(){
     var h = addBtn("todo","新增項目");
-    var list = store.todo;
-    if(!list.length) return h+sampleBtn("todo");
-    var done = list.filter(function(r){return r.status==="已完成"}).length;
-    h += '<h2>完成 '+done+' / '+list.length+'</h2>';
+    var list = itemsOf("todo",cur);
+    if(!list.length) return h+sampleBtn("todo","加入範例清單看看");
+    var done = list.filter(function(r){return r.status==="已完成"}).length, left = list.length-done;
+    h += '<div class="card" style="margin-top:12px"><div class="sub">這趟旅程的清單</div><div class="total">'+done+' / '+list.length+' 完成</div>'+(left>0?'<span class="chip warn">還有 '+left+' 項沒完成</span>':'<span class="chip">全部完成 🎉</span>')+'</div>';
     ["行李","待辦","購物"].forEach(function(g){
       var items = list.filter(function(r){return (r.data.group||"待辦")===g}).sort(function(a,b){return (a.status==="已完成")-(b.status==="已完成")});
       if(!items.length) return;
       h += '<h2>'+g+'</h2>';
       items.forEach(function(r){
         var ck = r.status==="已完成";
-        h += '<div class="card'+(ck?' done':'')+'"><div class="row"><div style="display:flex;gap:12px;align-items:center"><input type="checkbox" class="chk" data-tog="'+r.id+'"'+(ck?' checked':'')+'><div class="big">'+esc(r.data.title)+'</div></div>'+itemTools(r)+'</div></div>';
+        h += '<div class="card'+(ck?' done':'')+'"><div class="row"><div style="display:flex;gap:12px;align-items:center"><input type="checkbox" class="chk" data-tog="'+r.id+'"'+(ck?' checked':'')+'><div><div class="big">'+esc(r.data.title)+'</div>'+(ck&&r.reporter?'<div class="sub" style="text-decoration:none">'+esc(r.reporter)+' 已完成</div>':'')+'</div></div>'+itemTools(r)+'</div></div>';
       });
     });
     return h;
   }
   function renderExpense(){
     var h = addBtn("expense","記一筆花費");
-    var list = store.expense;
-    if(!list.length) return h+sampleBtn("expense");
-    var total = 0, cats = {};
-    list.forEach(function(r){ var a=Number(r.data.amount)||0; total+=a; var c=r.data.cat||"其他"; cats[c]=(cats[c]||0)+a; });
-    h += '<div class="card" style="margin-top:12px"><div class="sub">目前總花費</div><div class="total">NT$ '+total.toLocaleString()+'</div>';
+    var list = itemsOf("expense",cur);
+    if(!list.length) return h+sampleBtn("expense","加入範例花費看看");
+    var total = sumExpense(list), cats = {}, who = {};
+    list.forEach(function(r){ var a=Number(r.data.amount)||0; var c=r.data.cat||"其他"; cats[c]=(cats[c]||0)+a; var w=r.reporter||"旅伴"; who[w]=(who[w]||0)+a; });
+    h += '<div class="card" style="margin-top:12px"><div class="sub">這趟旅程總花費</div><div class="total">NT$ '+total.toLocaleString()+'</div>';
+    h += '<div class="sub" style="margin-top:8px">依分類</div>';
     Object.keys(cats).forEach(function(c){ h += '<span class="chip">'+esc(c)+' '+cats[c].toLocaleString()+'</span>'; });
+    h += '<div class="sub" style="margin-top:8px">依記錄的人</div>';
+    Object.keys(who).forEach(function(c){ h += '<span class="chip">'+esc(c)+' '+who[c].toLocaleString()+'</span>'; });
     h += '</div>';
     list.slice().sort(function(a,b){ return (b.data.day||"")<(a.data.day||"")?-1:1; }).forEach(function(r){
       var d = r.data;
@@ -287,15 +365,19 @@ var KINDS = ["trip","todo","expense","note"];
   }
   function renderNote(){
     var h = addBtn("note","新增備忘");
-    if(!store.note.length) return h+sampleBtn("note");
-    store.note.forEach(function(r){
+    var list = itemsOf("note",cur);
+    if(!list.length) return h+sampleBtn("note","加入範例備忘看看");
+    list.forEach(function(r){
       h += '<div class="card"><div class="row"><div class="big">'+esc(r.data.title)+'</div>'+itemTools(r)+'</div><div class="sub" style="white-space:pre-wrap;color:var(--text)">'+esc(r.data.text||"")+'</div></div>';
     });
     return h;
   }
   function render(){
-    var fn = {trip:renderTrip,todo:renderTodo,expense:renderExpense,note:renderNote}[tab];
-    var h = fn();
+    var h;
+    if(tab==="home") h = renderHome();
+    else if(!curOk()) h = needTrip();
+    else h = curBar() + {plan:renderPlan,todo:renderTodo,expense:renderExpense,note:renderNote}[tab]();
+    if(tab!=="home" && !store.trip.length && !orphanCount()) h = needTrip();
     if(errMsg) h = '<div class="card" style="color:var(--warn)">'+esc(errMsg)+'</div>'+h;
     $("page").innerHTML = h;
     Array.prototype.forEach.call($("nav").children,function(b){ b.classList.toggle("on",b.dataset.t===tab); });
@@ -311,39 +393,68 @@ var KINDS = ["trip","todo","expense","note"];
   }
 
   /* ---------- 範例資料（虛構） ---------- */
-  var T = ymd(new Date()), T2 = ymd(new Date(Date.now()+86400000));
+  var T = ymd(new Date()), T2 = ymd(new Date(Date.now()+86400000)), T7 = ymd(new Date(Date.now()+6*86400000));
   var SAMPLES = {
-    trip:[{day:T,time:"09:00",place:"抵達機場、領取網卡",note:"櫃台在 1 樓"},{day:T,time:"13:00",place:"午餐：拉麵店",note:"預約 2 位"},{day:T2,time:"10:00",place:"古城半日遊",note:"穿好走的鞋"}],
+    plan:[{day:T,time:"09:00",place:"抵達機場、領取網卡",note:"櫃台在 1 樓"},{day:T,time:"13:00",place:"午餐：拉麵店",note:"預約 2 位"},{day:T2,time:"10:00",place:"古城半日遊",note:"穿好走的鞋"}],
     todo:[{title:"護照",group:"行李"},{title:"行動電源",group:"行李"},{title:"訂機場接送",group:"待辦"},{title:"買伴手禮",group:"購物"}],
     expense:[{title:"機場捷運",amount:350,cat:"交通",day:T},{title:"拉麵午餐",amount:480,cat:"餐飲",day:T},{title:"民宿一晚",amount:2200,cat:"住宿",day:T}],
     note:[{title:"航班資訊",text:"去程 09:00 抵達\n回程 18:30 起飛（範例資料）"},{title:"住宿",text:"範例民宿，櫃台 24 小時"}]
   };
+  async function addChildSamples(kind,tid){
+    for(var i=0;i<SAMPLES[kind].length;i++){
+      var d = JSON.parse(JSON.stringify(SAMPLES[kind][i])); if(tid) d.tripId = tid;
+      await createRec(kind,d,kind==="todo"?"待處理":"有效");
+    }
+  }
   async function addSamples(kind){
     try{
-      for(var i=0;i<SAMPLES[kind].length;i++) await createRec(kind,SAMPLES[kind][i],kind==="todo"?"待處理":"有效");
+      if(kind==="trip"){
+        var id = await createRec("trip",{place:"範例旅程",start:T,end:T7,note:"（範例資料）"},"有效");
+        if(id){ cur=String(id); saveCur(); for(var k of ["plan","todo","expense","note"]) await addChildSamples(k,String(id)); }
+      }else{
+        await addChildSamples(kind, cur===NONE?"":cur);
+      }
       await loadAll();
     }catch(e){ errMsg="加入範例失敗"; render(); }
+  }
+  function shareUrl(id){
+    var base = isLocalUrl ? location.href.split("?")[0] : location.origin+location.pathname;
+    return base+"?trip="+encodeURIComponent(id);
+  }
+  async function doShare(id){
+    var t = tripById(id), url = shareUrl(id);
+    try{
+      if(navigator.share){ await navigator.share({title:"旅途手帳："+(t?tripName(t):""),text:"一起來記這趟旅程！",url:url}); return; }
+      await navigator.clipboard.writeText(url);
+      alert("已複製連結，傳給旅伴就能一起記這趟旅程。");
+    }catch(e){ prompt("複製這個連結傳給旅伴：",url); }
   }
 
   /* ---------- 事件 ---------- */
   document.addEventListener("click",async function(ev){
-    var t = ev.target.closest("[data-add],[data-edit],[data-del],[data-sample],#nav button");
+    var t = ev.target.closest("[data-add],[data-edit],[data-del],[data-sample],[data-share],[data-open],[data-home],#nav button");
     if(!t) return;
     if(t.dataset.t){ tab=t.dataset.t; render(); window.scrollTo(0,0); return; }
+    if(t.dataset.home){ tab="home"; render(); return; }
+    if(t.dataset.open){ cur=t.dataset.open; saveCur(); tab="plan"; render(); window.scrollTo(0,0); return; }
+    if(t.dataset.share) return doShare(t.dataset.share);
     if(t.dataset.add) return openForm(t.dataset.add,null);
     if(t.dataset.sample) return addSamples(t.dataset.sample);
     var rec = findRec(t.dataset.edit||t.dataset.del);
     if(!rec) return;
     if(t.dataset.edit) return openForm(rec.kind,rec);
-    if(confirm("確定刪除這筆嗎？")){
-      try{ await updateRec(rec,rec.data,"已刪除"); await loadAll(); }catch(e){ errMsg="刪除失敗"; render(); }
+    var msg = rec.kind==="trip" ? "確定刪除這趟旅程嗎？裡面的行程、清單、花費也會一起看不到。" : "確定刪除這筆嗎？";
+    if(confirm(msg)){
+      try{ await updateRec(rec,rec.data,"已刪除"); if(rec.kind==="trip" && String(cur)===String(rec.id)){ cur=""; saveCur(); } await loadAll(); }catch(e){ errMsg="刪除失敗"; render(); }
     }
   });
   document.addEventListener("change",async function(ev){
-    var id = ev.target.dataset && ev.target.dataset.tog;
+    var el = ev.target;
+    if(el.id==="curSel"){ cur=el.value; saveCur(); render(); return; }
+    var id = el.dataset && el.dataset.tog;
     if(!id) return;
     var rec = findRec(id); if(!rec) return;
-    try{ await updateRec(rec,rec.data,ev.target.checked?"已完成":"待處理"); await loadAll(); }catch(e){ errMsg="更新失敗"; render(); }
+    try{ await updateRec(rec,rec.data,el.checked?"已完成":"待處理"); await loadAll(); }catch(e){ errMsg="更新失敗"; render(); }
   });
   $("sheet").addEventListener("click",function(ev){ if(ev.target===$("sheet")) closeForm(); });
 
@@ -365,8 +476,12 @@ var KINDS = ["trip","todo","expense","note"];
       }catch(e){}
       if(mode==="local") mode="web";
     }
+    cur = loadCur();
+    var p = params.get("trip");
+    if(p){ cur = p; saveCur(); tab = "plan"; }
     renderMode();
     await loadAll();
+    if(tab!=="home" && !curOk()){ tab="home"; render(); }
     setInterval(function(){ if(!$("sheet").classList.contains("open")) loadAll(); },10000);
   }
   init();
