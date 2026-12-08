@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12306b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>MASO TV 媽手哥看世界 經營看板</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" id="touchIcon" href="icon.svg">
+<style>
+:root{--navy:#12306b;--bg:#f2f4f8;--red:#d93025;--yellow:#f2a600;--green:#1e9e50;--text:#1b2433;--sub:#5b6677}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;padding-bottom:84px}
+header{background:var(--navy);color:#fff;padding:14px 16px 10px;position:sticky;top:0;z-index:5}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+h1{font-size:19px;margin:0;line-height:1.3}
+.meta{font-size:13px;opacity:.85;margin-top:4px}
+#qrBtn{background:#fff;color:var(--navy);border:0;border-radius:8px;font-weight:700;font-size:16px;padding:8px 14px;white-space:nowrap}
+#modebar{font-size:14px;line-height:1.45;padding:8px 16px;background:#e7edf9;color:var(--navy);border-bottom:1px solid #cfd8ec}
+#banner{display:none;background:#fff3cd;color:#6b4e00;padding:10px 16px;font-weight:700;text-align:center}
+main{padding:14px;max-width:560px;margin:0 auto}
+#summary{font-size:22px;font-weight:800;margin:4px 2px 12px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);border-left:10px solid var(--yellow)}
+.card.red{border-left-color:var(--red)}.card.green{border-left-color:var(--green)}.card.yellow{border-left-color:var(--yellow)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-size:18px;font-weight:700}
+.lamp{color:#fff;font-weight:800;font-size:15px;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.lamp.red{background:var(--red)}.lamp.yellow{background:var(--yellow)}.lamp.green{background:var(--green)}
+.val{font-size:40px;font-weight:800;margin:6px 0 2px}
+.val small{font-size:18px;font-weight:600;color:var(--sub);margin-left:6px}
+.sub{font-size:14px;color:var(--sub);line-height:1.6}
+svg.spark{width:100%;height:80px;margin-top:8px;display:block}
+.view{display:none}.view.on{display:block}
+label{display:block;font-weight:700;margin:14px 0 6px}
+select,input[type=number],input[type=text]{width:100%;font-size:20px;padding:12px;border:1px solid #b9c3d6;border-radius:10px;background:#fff}
+#submitBtn{width:100%;margin-top:18px;background:var(--navy);color:#fff;border:0;border-radius:12px;font-size:20px;font-weight:800;padding:14px}
+#hint{font-size:14px;color:var(--sub);margin-top:8px;line-height:1.5}
+#result{margin-top:12px;font-weight:700;color:var(--green)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #d5dbe8;display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;background:none;font-size:17px;font-weight:700;padding:16px 0;color:var(--sub)}
+nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
+#qrModal{display:none;position:fixed;inset:0;background:rgba(10,20,40,.6);z-index:20;align-items:center;justify-content:center;padding:16px}
+#qrModal.on{display:flex}
+.qrbox{background:#fff;border-radius:16px;padding:18px;max-width:380px;width:100%;text-align:center}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;border:2px solid var(--navy);background:#fff;color:var(--navy);border-radius:10px;font-size:16px;font-weight:700;padding:10px 0}
+.seg button.on{background:var(--navy);color:#fff}
+#qrImg{display:flex;justify-content:center;min-height:200px;align-items:center}
+#qrImg svg{width:220px;height:220px}
+#qrUrl{font-size:12px;word-break:break-all;color:var(--sub);margin:10px 0}
+#qrTip{font-size:15px;font-weight:700;line-height:1.5;margin-bottom:12px}
+#qrClose{background:var(--navy);color:#fff;border:0;border-radius:10px;font-size:16px;padding:10px 28px}
+</style>
+</head>
+<body>
+<script>
+/* ===== 設定區 ===== */
+var COMPANY = "MASO TV 媽手哥看世界";
+var BOARD = "muscle-board-w3p8";
+var METRICS = [
+  {id:"m1", name:"近 7 天單支平均觀看數", unit:"次", target:30000, red:15000, higher:true},
+  {id:"m2", name:"近 7 天預估廣告收益", unit:"元", target:60000, red:40000, higher:true},
+  {id:"m3", name:"本週已發布影片支數", unit:"支", target:5, red:3, higher:true}
+];
+var APP_VERSION = "1";
+/* ================== */
+</script>
+
+<header>
+  <div class="top">
+    <div>
+      <h1 id="title"></h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <button id="qrBtn" type="button">QR</button>
+  </div>
+</header>
+<div id="modebar"></div>
+<div id="banner"></div>
+
+<main>
+  <section id="viewBoard" class="view on">
+    <div id="summary"></div>
+    <div id="cards"></div>
+  </section>
+  <section id="viewInput" class="view">
+    <label for="mSel">要回報哪個數字？</label>
+    <select id="mSel"></select>
+    <label for="mVal" id="mValLabel">今天的數值</label>
+    <input id="mVal" type="number" inputmode="decimal" step="any" placeholder="例如 28000">
+    <label for="mWho">你的名字</label>
+    <input id="mWho" type="text" placeholder="例如 小明">
+    <button id="submitBtn" type="button">送出</button>
+    <div id="hint"></div>
+    <div id="result"></div>
+  </section>
+</main>
+
+<nav>
+  <button id="tabBoard" class="on" type="button">📊 看板</button>
+  <button id="tabInput" type="button">✏️ 回報數字</button>
+</nav>
+
+<div id="qrModal">
+  <div class="qrbox">
+    <div class="seg">
+      <button id="segBoard" class="on" type="button">看板本身</button>
+      <button id="segInput" type="button">回報數字</button>
+    </div>
+    <div id="qrImg"></div>
+    <div id="qrUrl"></div>
+    <div id="qrTip"></div>
+    <button id="qrClose" type="button">關閉</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" onerror="window.qrLoadFailed=true"></script>
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var proto = location.protocol;
+  var isLocalUrl = (proto === "file:" || proto === "data:");
+  var baseUrl = (proto === "http:" || proto === "https:" || proto === "file:") ? location.href.split("#")[0].split("?")[0] : "";
+  var params = new URLSearchParams(location.search);
+  var mode = "local";           // local | web | cloud
+  var config = null;
+  var startConfigText = "";
+  var cloudError = false;
+
+  /* ---------- 儲存：localStorage 不能用就存記憶體 ---------- */
+  var mem = {};
+  var lsOK = (function(){ try{ var k="__t"; localStorage.setItem(k,"1"); localStorage.removeItem(k); return true; }catch(e){ return false; } })();
+  function sGet(k){ if(lsOK){ try{return localStorage.getItem(k);}catch(e){} } return Object.prototype.hasOwnProperty.call(mem,k)?mem[k]:null; }
+  function sSet(k,v){ if(lsOK){ try{localStorage.setItem(k,v);return;}catch(e){} } mem[k]=v; }
+  var LS_KEY = "board:" + BOARD;
+
+  /* ---------- 日期 ---------- */
+  function pad(n){return n<10?"0"+n:""+n}
+  function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+  function daysAgo(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return ymd(d)}
+  function epochDays(s){var p=s.split("-");return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/86400000)}
+  function hhmm(iso){var d=new Date(iso);return pad(d.getHours())+":"+pad(d.getMinutes())}
+  var DAYS = []; for(var i=13;i>=0;i--) DAYS.push(daysAgo(i));
+  var TODAY = DAYS[13];
+
+  /* ---------- 範例數字 ---------- */
+  function sample(mi, day){
+    var m = METRICS[mi];
+    var f = 0.35 + 0.45*Math.sin(epochDays(day)*1.7 + mi*2.1);
+    var v = m.higher ? m.target - (m.target-m.red)*f : m.target + (m.red-m.target)*f;
+    return Math.round(v*10)/10;
+  }
+
+  /* ---------- 讀寫回報 ---------- */
+  function readLocal(){
+    try{ return JSON.parse(sGet(LS_KEY)||"[]"); }catch(e){ return []; }
+  }
+  async function loadReadings(){
+    if(mode==="cloud"){
+      var url = config.supabaseUrl.replace(/\/$/,"") + "/rest/v1/readings?select=metric,value,reporter,day,created_at&board=eq." +
+        encodeURIComponent(BOARD) + "&day=gte." + DAYS[0] + "&order=created_at";
+      var r = await fetch(url,{headers:{apikey:config.supabaseKey,"Content-Type":"application/json"}});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return await r.json();
+    }
+    return readLocal();
+  }
+  async function saveReading(metric,value,who){
+    var rec = {board:BOARD, metric:metric, value:value, reporter:who, day:TODAY};
+    if(mode==="cloud"){
+      var r = await fetch(config.supabaseUrl.replace(/\/$/,"")+"/rest/v1/readings",{
+        method:"POST",
+        headers:{apikey:config.supabaseKey,"Content-Type":"application/json",Prefer:"return=minimal"},
+        body:JSON.stringify(rec)
+      });
+      if(!r.ok) throw new Error("HTTP "+r.status);
+    }else{
+      var arr = readLocal();
+      arr.push({metric:metric,value:value,reporter:who,day:TODAY,created_at:new Date().toISOString()});
+      sSet(LS_KEY, JSON.stringify(arr));
+    }
+  }
+
+  /* ---------- 判斷燈號 ---------- */
+  function lamp(m,v){
+    if(m.higher){ if(v<m.red) return "red"; if(v>=m.target) return "green"; return "yellow"; }
+    if(v>m.red) return "red"; if(v<=m.target) return "green"; return "yellow";
+  }
+  var LAMP_TEXT={red:"🔴 紅燈",yellow:"🟡 黃燈",green:"🟢 綠燈"};
+  function fmt(n){ return Number(n).toLocaleString("zh-TW",{maximumFractionDigits:1}); }
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+  /* ---------- 折線圖 ---------- */
+  function spark(m, series){
+    var W=300,H=80,px=6,py=8;
+    var all = series.concat([m.target,m.red]);
+    var mn=Math.min.apply(null,all), mx=Math.max.apply(null,all);
+    if(mx===mn){mx+=1;mn-=1;}
+    function X(i){return px+(W-2*px)*i/(series.length-1)}
+    function Y(v){return H-py-(H-2*py)*(v-mn)/(mx-mn)}
+    var pts = series.map(function(v,i){return X(i).toFixed(1)+","+Y(v).toFixed(1)}).join(" ");
+    var last = series.length-1;
+    return '<svg class="spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="最近 14 天折線圖">'+
+      '<line x1="0" x2="'+W+'" y1="'+Y(m.target)+'" y2="'+Y(m.target)+'" stroke="#1e9e50" stroke-width="1.5" stroke-dasharray="5 4"/>'+
+      '<line x1="0" x2="'+W+'" y1="'+Y(m.red)+'" y2="'+Y(m.red)+'" stroke="#d93025" stroke-width="1.5" stroke-dasharray="5 4"/>'+
+      '<polyline points="'+pts+'" fill="none" stroke="#12306b" stroke-width="2.5" stroke-linejoin="round"/>'+
+      '<circle cx="'+X(last)+'" cy="'+Y(series[last])+'" r="4" fill="#12306b"/></svg>';
+  }
+
+  /* ---------- 畫看板 ---------- */
+  function render(readings){
+    // 每個數字、每天取最後一筆回報
+    var byMD = {};
+    readings.slice().sort(function(a,b){return String(a.created_at).localeCompare(String(b.created_at))}).forEach(function(r){
+      byMD[r.metric+"|"+r.day] = r;
+    });
+    var html = "", reds = 0;
+    METRICS.forEach(function(m,mi){
+      var series = DAYS.map(function(d){ var r=byMD[m.id+"|"+d]; return r?Number(r.value):sample(mi,d); });
+      var today = series[13], yest = series[12];
+      var rep = byMD[m.id+"|"+TODAY];
+      var lp = lamp(m,today); if(lp==="red") reds++;
+      var who = rep ? ("✅ "+esc(rep.reporter||"未填名字")+" 於 "+hhmm(rep.created_at)+" 回報")
+                    : "今天還沒有人回報（顯示範例數字）";
+      var diff = today-yest, pct = yest? diff/yest*100 : 0;
+      var arrow = diff>0?"▲":(diff<0?"▼":"－");
+      var vs = "比昨天 "+arrow+" "+fmt(Math.abs(diff))+" "+m.unit+"（"+(diff>=0?"+":"-")+Math.abs(pct).toFixed(1)+"%）";
+      html += '<div class="card '+lp+'">'+
+        '<div class="row"><div class="name">'+esc(m.name)+'</div><div class="lamp '+lp+'">'+LAMP_TEXT[lp]+'</div></div>'+
+        '<div class="val">'+fmt(today)+'<small>'+esc(m.unit)+'</small></div>'+
+        '<div class="sub">'+who+'</div>'+
+        '<div class="sub">目標 '+fmt(m.target)+' '+m.unit+'　｜　紅燈線 '+(m.higher?"低於 ":"超過 ")+fmt(m.red)+' '+m.unit+'</div>'+
+        '<div class="sub">'+vs+'</div>'+
+        spark(m,series)+
+        '<div class="sub">最近 14 天（綠虛線＝目標，紅虛線＝紅燈線）</div>'+
+        '</div>';
+    });
+    $("cards").innerHTML = html;
+    $("summary").textContent = reds>0 ? "🔴 今天有 "+reds+" 個紅燈" : "🟢 今天沒有紅燈";
+    var now = new Date();
+    $("meta").textContent = "更新時間 "+ymd(now)+" "+pad(now.getHours())+":"+pad(now.getMinutes())+":"+pad(now.getSeconds())+"　｜　第 "+APP_VERSION+" 版";
+  }
+
+  /* ---------- 模式列與提示 ---------- */
+  var MODE_TEXT = {
+    local:["💻 本機檔案","只在這台電腦。別人、你的手機都打不開。","這是你電腦裡的檔案位置，手機掃了打不開。要放上網才行。"],
+    web:["🌐 已放上網","大家都打得開；但回報的數字只存在『那一支手機』，別人看不到。","大家都打得開；但現在回報的數字只存在對方的手機，你的看板看不到。"],
+    cloud:["🔄 已接雲端資料庫","大家的回報都存進同一個資料庫，10 秒內同步。","回報會存進雲端資料庫，你的看板 10 秒內更新。"]
+  };
+  function renderMode(){
+    var t = MODE_TEXT[mode];
+    $("modebar").innerHTML = "<b>"+t[0]+"</b>　"+t[1]+(cloudError?"　<b style='color:#d93025'>⚠️ 讀取失敗，稍後自動重試</b>":"");
+    $("hint").textContent = mode==="cloud" ? "送出後，數字會存進雲端資料庫，所有人的看板 10 秒內都會看到。"
+                                           : "送出後，數字只會存在這支手機（這台裝置）的瀏覽器裡，別人看不到。";
+  }
+
+  /* ---------- 刷新 ---------- */
+  async function refresh(){
+    try{
+      var rs = await loadReadings();
+      cloudError = false;
+      render(rs);
+    }catch(e){
+      cloudError = true;
+      render([]);
+    }
+    renderMode();
+  }
+
+  /* ---------- 分頁 ---------- */
+  function showView(v){
+    var input = v==="input";
+    $("viewBoard").classList.toggle("on",!input);
+    $("viewInput").classList.toggle("on",input);
+    $("tabBoard").classList.toggle("on",!input);
+    $("tabInput").classList.toggle("on",input);
+    window.scrollTo(0,0);
+  }
+  $("tabBoard").onclick=function(){showView("board")};
+  $("tabInput").onclick=function(){showView("input")};
+
+  /* ---------- 回報 ---------- */
+  METRICS.forEach(function(m){ var o=document.createElement("option"); o.value=m.id; o.textContent=m.name+"（"+m.unit+"）"; $("mSel").appendChild(o); });
+  $("mWho").value = sGet("reporter:"+BOARD) || "";
+  function updLabel(){ var m=METRICS.filter(function(x){return x.id===$("mSel").value})[0]; $("mValLabel").textContent="今天的數值（"+m.unit+"）"; }
+  $("mSel").onchange=updLabel; updLabel();
+  $("submitBtn").onclick=async function(){
+    var v = parseFloat($("mVal").value), who = $("mWho").value.trim();
+    var res = $("result"); res.style.color="";
+    if(isNaN(v)){ res.style.color="#d93025"; res.textContent="請先輸入今天的數值"; return; }
+    if(!who){ res.style.color="#d93025"; res.textContent="請填你的名字"; return; }
+    sSet("reporter:"+BOARD, who);
+    $("submitBtn").disabled = true;
+    try{
+      await saveReading($("mSel").value, v, who);
+      res.style.color="#1e9e50";
+      res.textContent = mode==="cloud" ? "✅ 已送出到雲端資料庫" : "✅ 已存在這支手機（還沒接雲端）";
+      $("mVal").value="";
+      refresh();
+    }catch(e){
+      res.style.color="#d93025"; res.textContent="送出失敗，請稍後再試（"+e.message+"）";
+    }
+    $("submitBtn").disabled=false;
+  };
+
+  /* ---------- QR ---------- */
+  var qrWhich = "board";
+  function drawQR(){
+    $("segBoard").classList.toggle("on",qrWhich==="board");
+    $("segInput").classList.toggle("on",qrWhich==="input");
+    var url = baseUrl ? (qrWhich==="board" ? baseUrl : baseUrl+"?view=input") : "";
+    $("qrUrl").textContent = url || location.href.slice(0,60);
+    var box = $("qrImg");
+    if(!baseUrl){
+      box.innerHTML=""; $("qrTip").textContent="請用電腦的瀏覽器打開 index.html 再按 QR"; return;
+    }
+    $("qrTip").textContent = MODE_TEXT[mode][2];
+    if(typeof qrcode!=="function"){ box.textContent = "QR 元件載入失敗（需要網路）"; return; }
+    var q = qrcode(0,"M"); q.addData(url); q.make();
+    box.innerHTML = q.createSvgTag(5,2);
+  }
+  $("qrBtn").onclick=function(){ $("qrModal").classList.add("on"); drawQR(); };
+  $("qrClose").onclick=function(){ $("qrModal").classList.remove("on"); };
+  $("segBoard").onclick=function(){ qrWhich="board"; drawQR(); };
+  $("segInput").onclick=function(){ qrWhich="input"; drawQR(); };
+
+  /* ---------- 主畫面圖示（canvas 畫公司名稱第一個字） ---------- */
+  try{
+    var cv=document.createElement("canvas"); cv.width=cv.height=180;
+    var cx=cv.getContext("2d"); cx.fillStyle="#12306b"; cx.fillRect(0,0,180,180);
+    cx.fillStyle="#fff"; cx.font="bold 110px -apple-system,Arial,sans-serif"; cx.textAlign="center"; cx.textBaseline="middle";
+    cx.fillText(COMPANY.charAt(0),90,96);
+    $("touchIcon").href = cv.toDataURL("image/png");
+  }catch(e){}
+
+  /* ---------- 自動換新版 ---------- */
+  var updating=false;
+  async function versionCheck(){
+    if(mode==="local"||updating) return;
+    try{
+      var r = await fetch(baseUrl+"?vcheck="+Date.now(),{cache:"no-store"});
+      var text = await r.text();
+      var mm = text.match(/var\s+APP_VERSION\s*=\s*"([^"]*)"/);
+      var newVer = mm?mm[1]:APP_VERSION;
+      var cfgText = "";
+      try{
+        var c = await fetch("config.json?t="+Date.now(),{cache:"no-store"});
+        if(c.ok) cfgText = await c.text();
+      }catch(e){}
+      var verChanged = newVer!==APP_VERSION, cfgChanged = cfgText!==startConfigText;
+      if(verChanged||cfgChanged){
+        updating=true;
+        var b=$("banner"); b.style.display="block"; b.textContent="有新版，3 秒後自動更新";
+        setTimeout(function(){
+          var tag = verChanged ? newVer : ("c"+Date.now().toString(36));
+          location.href = baseUrl+"?v="+encodeURIComponent(tag)+(params.get("view")==="input"?"&view=input":"");
+        },3000);
+      }
+    }catch(e){}
+  }
+
+  /* ---------- 啟動 ---------- */
+  async function init(){
+    $("title").textContent = COMPANY+" 經營看板";
+    document.title = COMPANY+" 經營看板";
+    if(!isLocalUrl){
+      try{
+        var c = await fetch("config.json?t="+Date.now(),{cache:"no-store"});
+        if(c.ok){
+          var txt = await c.text();
+          var j = JSON.parse(txt);
+          if(j.supabaseUrl && j.supabaseKey){ config=j; mode="cloud"; startConfigText=txt; }
+        }
+      }catch(e){}
+      if(mode==="local") mode="web";
+    }
+    if(params.get("view")==="input") showView("input");
+    renderMode();
+    await refresh();
+    setInterval(refresh,10000);
+    if(mode!=="local") setInterval(versionCheck,30000);
+  }
+  init();
+})();
+</script>
+</body>
+</html>
