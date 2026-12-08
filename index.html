@@ -54,7 +54,7 @@ nav button.on{color:var(--main);font-weight:800}
 <body>
 <!-- 自動換新版：獨立的第一段 script，其他程式出錯也要能跑 -->
 <script>
-const APP_VERSION = "4";
+const APP_VERSION = "5";
 (function(){
   var proto = location.protocol;
   if(proto!=="http:" && proto!=="https:") return;
@@ -201,9 +201,11 @@ var KINDS = ["trip","plan","todo","expense","note"];
   function dayDiff(a,b){ return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000); }
   function tripDates(t){
     var s=tripStart(t), e=t.data.end||"";
-    if(!s) return "還沒填日期，按 ✏️ 補上出發日、回國日";
-    if(!e) return "🛫 出發 "+s+"　🛬 回國日還沒填（按 ✏️ 補上）";
-    return "🛫 出發 "+s+"　→　🛬 回國 "+e+"（共 "+(dayDiff(s,e)+1)+" 天）";
+    if(!s) return "日期：還沒填（按 ✏️ 補上）";
+    var sm = s.slice(0,7).replace("-","-")+"/"+s.slice(8);
+    if(!e) return "日期："+sm+"～（回國日還沒填）";
+    var em = (e.slice(0,4)===s.slice(0,4)) ? e.slice(5).replace("-","/") : e.slice(0,7)+"/"+e.slice(8);
+    return "日期："+sm+"～"+em;
   }
   function tripCountdown(t){
     var s=tripStart(t), e=t.data.end||s; if(!s) return "";
