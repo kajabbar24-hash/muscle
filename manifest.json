@@ -1,0 +1,11 @@
+{
+  "name": "MASO TV 媽手哥看世界 經營看板",
+  "short_name": "經營看板",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#12306b",
+  "theme_color": "#12306b",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
